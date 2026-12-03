@@ -284,6 +284,15 @@ Los avisos no se pierden.
    como `w3on`, `p.u.t.a`, `weooon` o `ctm`, y cuida no tachar palabras
    normales como "película", "Vergara" o "Putaendo".
 
+**Límites contra abusos:** cada celular puede pedir códigos para 5 correos
+por hora y cada red (IP) para 30, así nadie gasta los correos del día con
+direcciones inventadas. Cada estudiante puede publicar 5 avisos cada 24 horas
+y 30 comentarios por hora. La clave de administración se bloquea 15 minutos
+con 5 intentos fallidos desde una IP o con 30 entre todas. La IP se toma de
+`True-Client-IP` (la pone Cloudflare, delante de Render) y no de
+`X-Forwarded-For`, que el celular puede inventar. Prueba:
+`python pruebas/test_limites.py`.
+
 Si dos personas tocan «Unirme» al mismo tiempo por el último cupo, solo una lo
 consigue (la base de datos bloquea el aviso mientras anota a cada persona).
 Tampoco se puede unir dos veces la misma persona, ni quien publicó el aviso.

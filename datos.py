@@ -658,6 +658,7 @@ def _contar_comentarios(con: _Conexion, ids: list[int]) -> dict[int, int]:
 
 LARGO_MAX_COMENTARIO = 200
 SEGUNDOS_ENTRE_COMENTARIOS = 10  # para evitar spam
+MAX_COMENTARIOS_POR_HORA = 30  # por estudiante, también contra el spam
 
 
 @dataclass(frozen=True)
@@ -738,6 +739,7 @@ class GestorAvisos:
 
     DURACIONES_PERMITIDAS = DURACIONES_PERMITIDAS
     MAX_PERSONAS = MAX_PERSONAS
+    MAX_AVISOS_POR_DIA = 5  # por estudiante, contra el spam
     HORAS_EN_BUZON_TRAS_INICIO = HORAS_EN_BUZON_TRAS_INICIO
     LARGO_TITULO = LARGO_TITULO
     LARGO_MAX_DESCRIPCION = LARGO_MAX_DESCRIPCION
@@ -868,6 +870,17 @@ class GestorAvisos:
         expira_en = ahora + timedelta(hours=duracion)
 
         with _conexion() as con:
+            if creador_id:
+                # Contra el spam: un tope de avisos por estudiante cada 24 horas.
+                publicados = con.ejecutar(
+                    "SELECT COUNT(*) AS n FROM avisos WHERE creador_id = ? AND creado_en > ?",
+                    (creador_id, _a_ts(ahora) - 86400),
+                ).fetchone()
+                if int(publicados["n"]) >= self.MAX_AVISOS_POR_DIA:
+                    raise ErrorValidacion(
+                        f"Ya publicaste {self.MAX_AVISOS_POR_DIA} avisos en las últimas 24 horas. "
+                        "Intenta de nuevo más tarde."
+                    )
             # Con sesión iniciada, el aviso dice «Organiza <nombre registrado>».
             creador = nombre_de_estudiante(con, creador_id) or creador
             nuevo_id = con.insertar(
@@ -1215,6 +1228,12 @@ class GestorAvisos:
             ).fetchone()
             if int(reciente["n"]) > 0:
                 raise ErrorValidacion("Espera unos segundos antes de comentar de nuevo.")
+            en_la_hora = con.ejecutar(
+                "SELECT COUNT(*) AS n FROM comentarios WHERE persona_id = ? AND momento > ?",
+                (persona_id, ts - 3600),
+            ).fetchone()
+            if int(en_la_hora["n"]) >= MAX_COMENTARIOS_POR_HORA:
+                raise ErrorValidacion("Comentaste mucho en la última hora. Intenta de nuevo más tarde.")
             nuevo_id = con.insertar(
                 "INSERT INTO comentarios (aviso_id, persona_id, nombre, texto, momento) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -1308,6 +1327,7 @@ class Administracion:
 
     MAX_INTENTOS = 5  # intentos fallidos permitidos…
     MINUTOS_BLOQUEO = 15  # …cada tantos minutos, por dirección IP
+    MAX_INTENTOS_TOTAL = 30  # y entre todas las IP juntas (por si alguien cambia de IP)
     ESTADOS_ADMIN = ESTADOS_ADMIN
     UMBRAL_DENUNCIAS = UMBRAL_DENUNCIAS
     LARGO_MAX_DENUNCIA = LARGO_MAX_DENUNCIA
@@ -1339,19 +1359,34 @@ class Administracion:
             (clave or "").encode(), self.__CLAVE_ADMIN.encode()
         )
 
-    def _demasiados_intentos(self, quien: str) -> bool:
+    _TODOS = "*todas-las-ip*"
+
+    def _recientes(self, quien: str) -> int:
         limite = time.time() - self.MINUTOS_BLOQUEO * 60
         recientes = [t for t in self.__intentos_fallidos.get(quien, []) if t > limite]
-        self.__intentos_fallidos[quien] = recientes
-        return len(recientes) >= self.MAX_INTENTOS
+        if recientes:
+            self.__intentos_fallidos[quien] = recientes
+        else:
+            self.__intentos_fallidos.pop(quien, None)
+        return len(recientes)
+
+    def _demasiados_intentos(self, quien: str) -> bool:
+        return (
+            self._recientes(quien) >= self.MAX_INTENTOS
+            or self._recientes(self._TODOS) >= self.MAX_INTENTOS_TOTAL
+        )
 
     def _anotar_intento_fallido(self, quien: str) -> None:
-        self.__intentos_fallidos.setdefault(quien, []).append(time.time())
+        momento = time.time()
+        self.__intentos_fallidos.setdefault(quien, []).append(momento)
+        self.__intentos_fallidos.setdefault(self._TODOS, []).append(momento)
 
     def entrar(self, persona_id: str | None, clave: str | None, quien: str) -> None:
         """
         Deja como administrador a quien escribe la clave correcta. «quien» es
-        su dirección IP: con 5 intentos fallidos espera 15 minutos.
+        su dirección IP: con 5 intentos fallidos espera 15 minutos. Además,
+        con 30 intentos fallidos entre todas las IP, nadie puede probar claves
+        por 15 minutos (quien ya es admin sigue siéndolo).
         """
         if self._demasiados_intentos(quien):
             raise ErrorValidacion(f"Demasiados intentos. Espera {self.MINUTOS_BLOQUEO} minutos.")

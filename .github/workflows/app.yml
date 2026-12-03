@@ -43,6 +43,8 @@ jobs:
         run: python pruebas/test_filtro.py
       - name: Prueba de la API del servidor
         run: python pruebas/test_api.py
+      - name: Prueba de los límites contra abusos
+        run: python pruebas/test_limites.py
       - name: Prueba de la app (pantallas con Flet real + servidor local)
         run: python app_movil/pruebas/test_app.py
 

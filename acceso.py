@@ -65,6 +65,10 @@ class Acceso:
     COOKIE_SESION = "falta_uno_id"  # el mismo nombre de antes: nadie pierde lo que tenía
     SEGUNDOS_ENTRE_ENVIOS = 60
     MAX_ENVIOS_POR_HORA = 5  # por correo
+    MAX_ENVIOS_POR_CELULAR = 5  # por hora: un celular no puede pedir códigos para muchos correos
+    # Por hora y por IP. Es alto a propósito: en el wifi de la universidad
+    # muchos estudiantes salen a internet con la misma IP.
+    MAX_ENVIOS_POR_IP = 30
     MAX_CORREOS_POR_DIA = 280  # el plan gratis de Brevo permite 300
     MINUTOS_EN_MEMORIA = 5  # cuánto se recuerda una sesión sin volver a la base de datos
 
@@ -87,6 +91,7 @@ class Acceso:
         self.__codigos_pendientes: dict[str, _CodigoPendiente] = {}
         self.__verificados: dict[str, float] = {}  # correo -> hasta cuándo puede registrarse
         self.__envios: dict[str, list[float]] = {}
+        self.__envios_por_origen: dict[str, list[float]] = {}  # "celular:…" o "ip:…" -> momentos
         self.__envios_del_dia: list[float] = []
         self.__sesiones: dict[str, tuple[str, str, float]] = {}  # dispositivo -> (persona, nombre, hasta)
         self.__candado = threading.Lock()
@@ -119,11 +124,17 @@ class Acceso:
     def _generar_codigo(self) -> str:
         return f"{secrets.randbelow(10 ** self.LARGO_CODIGO):0{self.LARGO_CODIGO}d}"
 
-    def enviar_codigo(self, correo: str | None, dispositivo: str | None = None) -> str | None:
+    def enviar_codigo(
+        self, correo: str | None, dispositivo: str | None = None, ip: str | None = None
+    ) -> str | None:
         """
         Envía un código nuevo al correo. Devuelve el código solo en modo de
         prueba (para mostrarlo en pantalla); si se envió por correo, None.
         Si el correo ya está en uso en otro navegador, no envía nada.
+
+        Además de los límites por correo, hay un tope por celular y por IP:
+        así nadie puede gastar los correos del día pidiendo códigos para
+        muchas direcciones inventadas.
         """
         correo = self._exigir_correo(correo)
         with datos._conexion() as con:
@@ -138,12 +149,26 @@ class Acceso:
                 raise ErrorValidacion(f"Ya te enviamos un código. Puedes pedir otro en {espera} segundos.")
             if len(envios) >= self.MAX_ENVIOS_POR_HORA:
                 raise ErrorValidacion("Pediste muchos códigos seguidos. Intenta de nuevo en una hora.")
+            origenes = []
+            if dispositivo:
+                origenes.append((f"celular:{dispositivo}", self.MAX_ENVIOS_POR_CELULAR, "este celular"))
+            if ip:
+                origenes.append((f"ip:{ip}", self.MAX_ENVIOS_POR_IP, "esta red"))
+            for origen, tope, donde in origenes:
+                desde_ahi = [t for t in self.__envios_por_origen.get(origen, []) if t > momento - 3600]
+                self.__envios_por_origen[origen] = desde_ahi
+                if len(desde_ahi) >= tope:
+                    raise ErrorValidacion(
+                        f"Se pidieron muchos códigos desde {donde}. Intenta de nuevo en una hora."
+                    )
             self.__envios_del_dia = [t for t in self.__envios_del_dia if t > momento - 86400]
             if not self.modo_prueba and len(self.__envios_del_dia) >= self.MAX_CORREOS_POR_DIA:
                 raise ErrorValidacion("Hoy se enviaron muchos códigos. Intenta de nuevo mañana.")
             codigo = self._generar_codigo()
             envios.append(momento)
             self.__envios[correo] = envios
+            for origen, *_ in origenes:
+                self.__envios_por_origen[origen].append(momento)
             self.__envios_del_dia.append(momento)
             self.__codigos_pendientes[correo] = _CodigoPendiente(codigo, momento + self.MINUTOS_CODIGO * 60)
 
@@ -155,6 +180,8 @@ class Acceso:
             with self.__candado:
                 self.__codigos_pendientes.pop(correo, None)
                 self.__envios[correo] = self.__envios.get(correo, [])[:-1]
+                for origen, *_ in origenes:
+                    self.__envios_por_origen[origen] = self.__envios_por_origen.get(origen, [])[:-1]
             raise
         return None
 
@@ -230,6 +257,8 @@ class Acceso:
             del self.__verificados[correo]
         for correo in [c for c, lista in self.__envios.items() if not lista or lista[-1] < momento - 3600]:
             del self.__envios[correo]
+        for origen in [o for o, lista in self.__envios_por_origen.items() if not lista or lista[-1] < momento - 3600]:
+            del self.__envios_por_origen[origen]
 
     # ------------------------------------------------------------------ #
     # Estudiantes y sesiones

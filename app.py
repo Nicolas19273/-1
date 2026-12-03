@@ -150,6 +150,17 @@ class API:
 
     @staticmethod
     def _ip(request: Request) -> str:
+        """
+        La IP real del celular. En Render hay Cloudflare delante, que pone la IP
+        en «True-Client-IP» y no deja que el celular la cambie. No se usa
+        X-Forwarded-For: Render solo le agrega datos al final, así que el
+        primer valor lo puede escribir cualquiera y saltarse los límites por IP.
+        """
+        if EN_INTERNET:
+            for encabezado in ("true-client-ip", "cf-connecting-ip"):
+                valor = request.headers.get(encabezado, "").strip()
+                if valor:
+                    return valor
         cliente = request.client
         return getattr(cliente, "host", None) or "desconocida"
 
@@ -287,7 +298,7 @@ class API:
         if dispositivo is None:
             raise ErrorValidacion("No pudimos reconocer tu celular. Cierra la app y ábrela de nuevo.")
         correo = cuerpo.get("correo")
-        codigo = self.acceso.enviar_codigo(correo, dispositivo)
+        codigo = self.acceso.enviar_codigo(correo, dispositivo, self._ip(request))
         respuesta = {"correo": self.acceso.normalizar_correo(correo)}
         if codigo is not None:  # solo en modo de prueba (sin Brevo configurado)
             respuesta["codigo_prueba"] = codigo
