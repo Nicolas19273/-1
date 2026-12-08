@@ -1,22 +1,22 @@
-# Prueba el servidor y la app, y arma el APK de Android.
+# Prueba el servidor, el programa de escritorio y el prototipo, y arma JoinIn.exe.
 #
-# - En cualquier rama: corre las pruebas y deja el APK como «artifact» de la ejecución.
-# - En main: además publica el APK como una versión (Releases). El enlace
-#   https://github.com/Nicolas19273/-1/releases/latest/download/join-in.apk
-#   siempre baja el más nuevo.
+# - En cualquier rama: corre las pruebas, arma el .exe en Windows, lo abre para
+#   ver que arranca y deja fotos de las ventanas (tal como se ven en Windows) en
+#   el registro de la ejecución. El .exe queda como «artifact».
+# - En main: además publica el .exe como una versión (Releases) con la etiqueta
+#   escritorio-v2.0.N. El programa la encuentra solo y ofrece actualizar.
 #
-# Firma: si el repositorio tiene los secretos ANDROID_KEYSTORE_BASE64 y
-# ANDROID_KEYSTORE_PASSWORD, cada APK se firma con la misma clave y se puede
-# instalar encima del anterior. Sin ellos se usa una clave de prueba distinta
-# cada vez (hay que desinstalar antes de instalar una versión nueva).
+# Las versiones nuevas NO se marcan como «Latest»: así la app de Android que
+# alguien todavía tenga instalada no ofrece una actualización que no existe.
 
-name: App Android
+name: Join In para computador
 
 on:
   push:
-    branches: [main, app-movil]
+    branches: [main, escritorio]
     paths:
-      - "app_movil/**"
+      - "escritorio/**"
+      - "prototipo/**"
       - "*.py"
       - "pruebas/**"
       - "requirements.txt"
@@ -24,12 +24,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: app-${{ github.ref }}
+  group: escritorio-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   pruebas:
-    name: Pruebas (servidor y app)
+    name: Pruebas (servidor, programa y prototipo)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,164 +38,91 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar dependencias
-        run: pip install -r requirements.txt requests certifi "flet>=1.1,<2"
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          pip install -r requirements.txt
       - name: Prueba del filtro de palabras
         run: python pruebas/test_filtro.py
       - name: Prueba de la API del servidor
         run: python pruebas/test_api.py
       - name: Prueba de los límites contra abusos
         run: python pruebas/test_limites.py
-      - name: Prueba de la app (pantallas con Flet real + servidor local)
-        run: python app_movil/pruebas/test_app.py
+      - name: Prueba del programa (ventanas de verdad + servidor local)
+        run: xvfb-run -a python escritorio/pruebas/test_escritorio.py
+      - name: Prueba del prototipo (10 ventanas)
+        run: xvfb-run -a python prototipo/prueba_prototipo.py
 
-  apk:
-    name: Construir APK
+  exe:
+    name: Armar JoinIn.exe (Windows)
     needs: pruebas
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: windows-latest
+    timeout-minutes: 30
     env:
-      PYTHONUTF8: "1"
-      FLET_CLI_NO_RICH_OUTPUT: "1"
-      VERSION: 1.0.${{ github.run_number }}
+      VERSION: 2.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Instalar Flet
-        run: pip install "flet[all]>=1.1,<2"
-
-      - name: Recordar las descargas de Gradle entre ejecuciones
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app_movil/pyproject.toml') }}
-          restore-keys: gradle-${{ runner.os }}-
-
-      - name: Preparar la firma (si hay secretos)
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Instalar PyInstaller y lo del servidor de prueba
+        run: pip install -r requirements.txt pyinstaller tzdata certifi pillow
+      - name: Anotar la versión en el programa
+        shell: bash
+        run: printf '# La anota GitHub Actions al armar el .exe.\nVERSION = "%s"\n' "$VERSION" > escritorio/joinin/version.py
+      - name: Armar JoinIn.exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed --name JoinIn
+          --icon escritorio/joinin/assets/icono.ico
+          --add-data "escritorio/joinin/assets;joinin/assets"
+          --paths escritorio --collect-data tzdata --hidden-import tzdata --hidden-import certifi
+          escritorio/main.py
+      - name: Abrir JoinIn.exe y ver que llega al ingreso
+        shell: pwsh
         run: |
-          if [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/join-in.jks"
-            echo "Firma: clave del proyecto (secreto ANDROID_KEYSTORE_BASE64)."
-          else
-            echo "::warning::Sin el secreto ANDROID_KEYSTORE_BASE64: el APK se firma con una clave de prueba distinta en cada versión."
-          fi
-
-      - name: Anotar la versión en la app
-        # La app la muestra en el menú de la cuenta y la compara con la última de Releases.
-        run: echo "VERSION = \"$VERSION\"" > app_movil/src/joinin/version.py
-
-      - name: Gradle de a una tarea a la vez
-        # serious_python descarga Python para cada tipo de procesador (ABI) y anota
-        # las descargas en un mismo archivo: en paralelo ese archivo se corrompe.
-        run: |
-          mkdir -p ~/.gradle
-          printf 'org.gradle.workers.max=1\norg.gradle.parallel=false\n' >> ~/.gradle/gradle.properties
-
-      - name: Construir APK
-        working-directory: app_movil
-        env:
-          CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          FIRMA=()
-          if [ -f "$RUNNER_TEMP/join-in.jks" ]; then
-            export FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD="$CLAVE"
-            export FLET_ANDROID_SIGNING_KEY_PASSWORD="$CLAVE"
-            FIRMA=(--android-signing-key-store "$RUNNER_TEMP/join-in.jks" --android-signing-key-alias joinin)
-          fi
-          # Un APK por tipo de procesador: cada uno pesa un tercio del APK «para todos».
-          construir() {
-            flet build apk --yes --verbose --split-per-abi \
-              --build-number "${{ github.run_number }}" --build-version "$VERSION" \
-              "${FIRMA[@]}"
+          $tmp = $env:RUNNER_TEMP
+          $servidor = Start-Process python -ArgumentList "escritorio/pruebas/servidor_prueba.py","8765","clave-ci" `
+            -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\servidor.txt"
+          for ($i = 0; $i -lt 60; $i++) {
+            if ((Test-Path "$tmp\servidor.txt") -and (Select-String -Path "$tmp\servidor.txt" -Pattern "LISTO" -Quiet)) { break }
+            Start-Sleep -Seconds 1
           }
-          # Maven Central a veces responde «429 Too Many Requests» a los servidores de GitHub:
-          # se reintenta con pausas cada vez más largas.
-          for espera in 0 120 300; do
-            if [ "$espera" -gt 0 ]; then
-              echo "::warning::Falló el intento anterior; reintento en $espera s."
-              sleep "$espera"
-            fi
-            if construir; then exit 0; fi
-          done
-          exit 1
-
-      - name: Juntar los APK
+          $env:JOIN_IN_SERVIDOR = "http://127.0.0.1:8765"
+          $env:JOININ_DATOS = "$tmp\datos"
+          $env:JOININ_PRUEBA_ARRANQUE = "$tmp\arranque.txt"
+          $exe = Start-Process dist\JoinIn.exe -PassThru
+          if (-not $exe.WaitForExit(150000)) { $exe.Kill(); throw "JoinIn.exe no se cerró solo" }
+          Stop-Process -Id $servidor.Id -Force -ErrorAction SilentlyContinue
+          Get-Content "$tmp\arranque.txt"
+          if (-not (Select-String -Path "$tmp\arranque.txt" -Pattern "PantallaIngreso" -Quiet)) { throw "JoinIn.exe no llegó al ingreso" }
+          "Tamaño: {0:N1} MB" -f ((Get-Item dist\JoinIn.exe).Length / 1MB)
+      - name: Fotos de las ventanas en Windows
+        continue-on-error: true
         run: |
-          find app_movil/build -name "*.apk" -exec ls -la {} \;
-          buscar() { find app_movil/build -name "*$1*.apk" | head -n 1; }
-          cp "$(buscar arm64-v8a)" join-in.apk            # casi todos los celulares
-          cp "$(buscar armeabi-v7a)" join-in-32bits.apk   # celulares antiguos o muy básicos
-          cp "$(buscar x86_64)" join-in-x86_64.apk        # emuladores (para la prueba)
-          ls -la join-in*.apk
-
+          python escritorio/pruebas/capturas.py capturas
+          python escritorio/pruebas/fotos_al_registro.py capturas
       - uses: actions/upload-artifact@v4
         with:
-          name: join-in-apk
-          path: join-in*.apk
-          retention-days: 30
-
-  emulador:
-    name: Abrir la app en un emulador de Android
-    needs: apk
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: join-in-apk
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Servidor local y fotos (para el recorrido de pantallas)
-        run: pip install -r requirements.txt requests pillow
-      - name: Activar KVM (emulador rápido)
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Instalar, abrir y revisar la app
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash app_movil/pruebas/emulador.sh join-in-x86_64.apk emulador ${{ github.ref == 'refs/heads/main' && 'ingreso' || '' }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: emulador
-          path: emulador/
+          name: joinin-exe
+          path: dist/JoinIn.exe
+          retention-days: 14
 
   publicar:
-    name: Publicar el APK (solo main)
+    name: Publicar JoinIn.exe (solo main)
     if: github.ref == 'refs/heads/main'
-    needs: [apk, emulador]
+    needs: exe
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: join-in-apk
+          name: joinin-exe
       - name: Crear la versión en Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: 1.0.${{ github.run_number }}
+          VERSION: 2.0.${{ github.run_number }}
         run: |
-          gh release create "app-v$VERSION" join-in.apk join-in-32bits.apk --repo "${{ github.repository }}" \
-            --title "Join In para Android $VERSION" \
-            --notes "Descarga **join-in.apk** en tu celular Android y ábrelo para instalarlo (puede pedirte permitir instalar apps de esta fuente). Si tu celular es antiguo y dice que no se puede instalar, usa **join-in-32bits.apk**." \
-            --latest
+          gh release create "escritorio-v$VERSION" JoinIn.exe --repo "${{ github.repository }}" \
+            --title "Join In $VERSION para computador (Windows)" \
+            --notes "Descarga **JoinIn.exe** y ábrelo con doble clic (no hace falta instalar nada). La primera vez Windows puede decir «Windows protegió su PC»: toca «Más información» y luego «Ejecutar de todas formas». Las versiones siguientes se instalan solas desde el programa, con el botón «Actualizar». En Mac o Linux, abre el programa con Python: python escritorio/main.py" \
+            --latest=false

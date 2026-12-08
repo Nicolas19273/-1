@@ -1,0 +1,3 @@
+# El programa solo usa Tkinter y la biblioteca estándar de Python. Esto es opcional:
+tzdata    # la hora de Chile en Windows (sin esto, se usa la hora que manda el servidor)
+certifi   # certificados para HTTPS si el sistema no los tiene

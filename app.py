@@ -1,19 +1,19 @@
 """
 Join In: servidor de la app.
 
-La app de Android (carpeta app_movil/) habla con este servidor por
-internet. Aquí no hay páginas web: solo una API que responde en JSON y usa
+El programa de escritorio (carpeta escritorio/, hecho con Tkinter) habla con
+este servidor por internet. Aquí no hay páginas web: solo una API que responde en JSON y usa
 las mismas clases de siempre (Acceso, GestorAvisos, Administracion,
 BuscadorLugares y FiltroPalabras). Las claves (base de datos, Brevo y
 administración) se quedan en el servidor y nunca viajan a los celulares.
 
-Cada celular se identifica con un token propio (32 letras y números al azar)
-que la app crea la primera vez y manda en cada pedido:
+Cada computador se identifica con un token propio (32 letras y números al azar)
+que el programa crea la primera vez y manda en cada pedido:
 
     Authorization: Bearer <token>
 
-Es el mismo «dispositivo» que antes guardaba la cookie del navegador: un
-correo queda unido a un solo celular.
+Un correo queda unido a un solo computador (antes, a un celular o a un
+navegador: el servidor lo trata igual).
 
 Para probarlo en tu computador:  python app.py   (queda en http://localhost:8080)
 """
@@ -45,8 +45,8 @@ from datos import ErrorValidacion
 EN_INTERNET = "RENDER" in os.environ or "PORT" in os.environ
 URL_PUBLICA = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
 VERSION_API = 1
-# Siempre el APK más nuevo (lo publica .github/workflows/app.yml al subir a main).
-URL_DESCARGA_APP = "https://github.com/Nicolas19273/-1/releases/latest/download/join-in.apk"
+# Las versiones del programa (JoinIn.exe) las publica .github/workflows/app.yml al subir a main.
+URL_DESCARGA_APP = "https://github.com/Nicolas19273/-1/releases"
 
 _FORMATO_TOKEN = re.compile(r"^[0-9a-f]{32}$")
 
@@ -257,9 +257,9 @@ class API:
         return {"ok": True, "version": VERSION_API}
 
     def inicio(self, request: Request, cuerpo: dict) -> dict:
-        """Quien abra el enlace antiguo en el navegador ve a dónde se fue Join In."""
+        """Quien abra la dirección del servidor en el navegador ve dónde bajar Join In."""
         return {
-            "join_in": "Join In ahora es una app para Android.",
+            "join_in": "Join In es un programa para computador (Windows, o con Python en Mac y Linux).",
             "descarga": URL_DESCARGA_APP,
             "version_api": VERSION_API,
         }

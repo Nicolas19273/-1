@@ -1,5 +1,9 @@
 __pycache__/
 *.pyc
 avisos.db*
-app_movil/build/
 .venv/
+# Lo que arma PyInstaller y las fotos de prueba
+build/
+dist/
+*.spec
+capturas/
