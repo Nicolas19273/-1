@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import re
 import sys
 import tkinter as tk
 import tkinter.font as tkfont
@@ -21,6 +22,9 @@ RESALTE = "#FFE680"
 ROJO = "#A8321F"
 ROJO_SUAVE = "#FBE8E4"
 BLANCO = "#FFFFFF"
+
+DOMINIO = "alumnos.ulagos.cl"
+CORREO_VALIDO = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?@" + re.escape(DOMINIO) + r"$")
 
 COLORES = {"Fútbol": "#1F7A4C", "Estudio": "#1D4FA8", "Juegos de mesa": "#5B33B8", "Básquetbol": "#C2520A",
            "Salida / Panorama": "#B3225F", "Vóleibol": "#0B6E80", "Tenis / Pádel": "#6B7A12",
@@ -213,6 +217,12 @@ class Campo(tk.Frame):
             self.entrada.configure(fg="#8A938C", show="")
             self.entrada.insert(0, self.ayuda)
 
+    @property
+    def valor(self) -> str:
+        if self.entrada.cget("fg") == "#8A938C":
+            return ""
+        return self.entrada.get()
+
 
 def area_texto(padre, lineas=3) -> tk.Frame:
     marco = tk.Frame(padre, bg=BLANCO, highlightthickness=1, highlightbackground="#C5CCC2", highlightcolor=VERDE)
@@ -323,6 +333,7 @@ class Prototipo:
         self.raiz = raiz
         self.actual = None
         self.numero = 1
+        self.correo = ""
         self.toques: list[float] = []
         raiz.configure(bg=PAPEL)
 
@@ -460,10 +471,30 @@ class V01Ingreso(Ventana):
         titulo(caja, "Entra con tu correo de la U", 2).pack(fill="x")
         suave(caja, "Te mandamos un código de 6 números. No necesitas contraseña.").pack(fill="x", pady=(4, 14))
         rotulo(caja, "Correo institucional")
-        Campo(caja, "nombre@alumnos.ulagos.cl").pack(fill="x")
-        Boton(caja, "Enviarme el código", self.ir(2)).pack(fill="x", pady=(14, 0))
+        self.campo = Campo(caja, f"nombre@{DOMINIO}")
+        self.campo.pack(fill="x")
+        self.campo.entrada.bind("<Return>", lambda ev: self.enviar())
+        self.error = Parrafo(caja, "", L.chico, ROJO)
+        self.error.pack(fill="x", pady=(6, 0))
+        Boton(caja, "Enviarme el código", self.enviar).pack(fill="x", pady=(8, 0))
         suave(self.c, "Un correo, un computador: después de esta vez entras directo, sin código.", chico=True).pack(
             fill="x", pady=(12, 0))
+        if self.proto.correo:
+            self.campo._entrar()
+            self.campo.entrada.insert(0, self.proto.correo)
+
+    def enviar(self) -> None:
+        correo = self.campo.valor.strip().lower()
+        if not correo:
+            self.error.configure(text="Escribe tu correo institucional.")
+        elif "@" not in correo or not correo.endswith("@" + DOMINIO):
+            self.error.configure(text=f"Solo pueden entrar estudiantes de la ULagos: usa tu correo @{DOMINIO}.")
+        elif not CORREO_VALIDO.match(correo):
+            self.error.configure(text=f"Revisa tu correo: debe ser como nombre.apellido@{DOMINIO}, sin espacios "
+                                      "ni tildes.")
+        else:
+            self.proto.correo = correo
+            self.proto.mostrar(2)
 
 
 class V02Codigo(Ventana):
@@ -476,8 +507,9 @@ class V02Codigo(Ventana):
                         "sume quien quiera. Solo para estudiantes de la ULagos.")
         caja = caja_ingreso(self.c)
         titulo(caja, "Revisa tu correo", 2).pack(fill="x")
-        suave(caja, "Mandamos un código a nicolas.perez@alumnos.ulagos.cl. Vence en 10 minutos. Si no lo ves, "
-                    "busca en la carpeta de spam.").pack(fill="x", pady=(4, 14))
+        correo = self.proto.correo or f"nicolas.perez@{DOMINIO}"
+        suave(caja, f"Mandamos un código a {correo}. Vence en 10 minutos. Si no lo ves, busca en la carpeta de "
+                    "spam.").pack(fill="x", pady=(4, 14))
         rotulo(caja, "Código")
         Campo(caja, "123456").pack(fill="x")
         Boton(caja, "Entrar", self.ir(3)).pack(fill="x", pady=(14, 0))

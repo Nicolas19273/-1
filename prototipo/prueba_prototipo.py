@@ -45,12 +45,27 @@ def clic(texto):
 
 
 proto.mostrar(1)
+clic("Enviarme el código")
+assert proto.numero == 1 and "Escribe tu correo" in proto.actual.error.cget("text"), "sin correo no avanza"
+for malo in ("nico@gmail.com", "nico@ulagos.cl", "nico@alumnos.ulagos.cl.com", "nico perez@alumnos.ulagos.cl",
+             "nicolás@alumnos.ulagos.cl", "@alumnos.ulagos.cl"):
+    proto.actual.campo._entrar()
+    proto.actual.campo.entrada.delete(0, "end")
+    proto.actual.campo.entrada.insert(0, malo)
+    clic("Enviarme el código")
+    assert proto.numero == 1 and proto.actual.error.cget("text"), f"«{malo}» no debería pasar"
+proto.actual.campo.entrada.delete(0, "end")
+proto.actual.campo.entrada.insert(0, "Nicolas.Perez@alumnos.ulagos.cl")
 pasos = [("Enviarme el código", 2), ("Cambiar el correo", 1), ("Enviarme el código", 2), ("Entrar", 3),
          ("Listo, entrar", 4), ("+  Publicar un aviso", 6), ("Publicar aviso", 7), ("Ver el aviso", 5),
          ("← Volver", 4), ("Siguiente ventana", 5), ("Ventana anterior", 4), ("Mi buzón", 8)]
 for texto, destino in pasos:
     clic(texto)
     assert proto.numero == destino, (texto, proto.numero, destino)
+    if destino == 2:
+        assert proto.correo == "nicolas.perez@alumnos.ulagos.cl"
+        assert any("nicolas.perez@alumnos.ulagos.cl" in str(w.cget("text")) for w in todos(raiz)
+                   if isinstance(w, tk.Label)), "la ventana 2 muestra el correo escrito"
 # una fila de aviso abre el detalle
 proto.mostrar(8)
 raiz.update()
