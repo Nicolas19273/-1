@@ -40,7 +40,7 @@ jobs:
       - name: Instalar dependencias
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
-          pip install -r requirements.txt
+          pip install -r requirements.txt requests
       - name: Prueba del filtro de palabras
         run: python pruebas/test_filtro.py
       - name: Prueba de la API del servidor
@@ -65,7 +65,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar PyInstaller y lo del servidor de prueba
-        run: pip install -r requirements.txt pyinstaller tzdata certifi pillow
+        run: pip install -r requirements.txt requests pyinstaller tzdata certifi pillow
       - name: Anotar la versión en el programa
         shell: bash
         run: printf '# La anota GitHub Actions al armar el .exe.\nVERSION = "%s"\n' "$VERSION" > escritorio/joinin/version.py
