@@ -1,28 +1,3 @@
-"""
-Prototipo de Join In: 10 ventanas del programa, navegables y sin conexión.
-
-Es un archivo aparte del programa real (carpeta escritorio/). Se ve igual,
-pero no habla con ningún servidor: los botones llevan de una ventana a otra
-y los que harían algo de verdad (sumarse, publicar, comentar) solo muestran
-un aviso abajo. Los datos son de ejemplo.
-
-Las 10 ventanas:
-   1. Ingreso con el correo de la U
-   2. Código que llega por correo
-   3. Nombre (la primera vez)
-   4. Avisos (la ventana principal)
-   5. Detalle de un aviso
-   6. Publicar un aviso
-   7. Aviso publicado
-   8. Mi buzón
-   9. Clave de administración
-  10. Panel de administración
-
-Para abrirlo:   python prototipo_join_in.py
-Solo usa Tkinter (viene con Python). Abajo hay una barra para saltar de una
-ventana a otra en orden, útil para mostrarlo.
-"""
-
 from __future__ import annotations
 
 import ctypes
@@ -32,7 +7,6 @@ import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import ttk
 
-# --------------------------------------------------------------------------- colores
 
 PAPEL = "#FFFFFF"
 SUAVE = "#F4F6F2"
@@ -52,7 +26,6 @@ COLORES = {"Fútbol": "#1F7A4C", "Estudio": "#1D4FA8", "Juegos de mesa": "#5B33B
            "Salida / Panorama": "#B3225F", "Vóleibol": "#0B6E80", "Tenis / Pádel": "#6B7A12",
            "Videojuegos": "#3B45B5", "Otro": "#56645C"}
 
-# --------------------------------------------------------------------------- datos de ejemplo
 
 AVISOS = [
     {"titulo": "Pichanga 7 vs 7, nos falta uno", "categoria": "Fútbol", "dia": "Hoy", "hora": "20:30",
@@ -77,13 +50,11 @@ MIO = {"titulo": "Vóleibol en la playa de Maicolpué", "categoria": "Vóleibol"
        "lugar": "Playa Maicolpué", "organiza": "Nicolás Pérez", "costo": "Gratis", "van": 3, "total": 8,
        "dentro": False, "mio": True, "detalles": ""}
 
-# --------------------------------------------------------------------------- letras
 
-L = None  # se arman al abrir la ventana
+L = None
 
 
 def registrar_letras() -> None:
-    """Si está la carpeta del programa real al lado, usa su letra de títulos (Literata)."""
     carpeta = Path(__file__).resolve().parent.parent / "escritorio" / "joinin" / "assets" / "letras"
     try:
         if sys.platform.startswith("win"):
@@ -122,9 +93,6 @@ def preparar_letras(raiz: tk.Tk):
     return letras
 
 
-# --------------------------------------------------------------------------- piezas
-
-
 def fondo(widget) -> str:
     try:
         return widget.cget("bg")
@@ -150,7 +118,6 @@ ESTILOS = {
 
 
 class Boton(tk.Canvas):
-    """Botón con esquinas redondeadas, dibujado en un Canvas."""
 
     def __init__(self, padre, texto, comando=None, estilo="principal", alto=38, radio=8, letra=None, ancho=None):
         self.letra = letra or L.boton
@@ -222,7 +189,6 @@ def separador(padre) -> tk.Frame:
 
 
 class Campo(tk.Frame):
-    """Un campo de texto con borde. En el prototipo lo que se escribe no se envía a ningún lado."""
 
     def __init__(self, padre, ayuda="", oculto=False, ancho=20):
         super().__init__(padre, bg=BLANCO, highlightthickness=1, highlightbackground="#C5CCC2",
@@ -256,7 +222,6 @@ def area_texto(padre, lineas=3) -> tk.Frame:
 
 
 class Pagina(tk.Frame):
-    """El contenido que se desplaza: una columna centrada, como una página."""
 
     def __init__(self, padre, ancho_max=760):
         super().__init__(padre, bg=PAPEL)
@@ -282,7 +247,6 @@ class Pagina(tk.Frame):
 
 
 def ficha(padre, tam=30) -> tk.Canvas:
-    """La ficha amarilla con «+1», el logo de Join In."""
     lienzo = tk.Canvas(padre, width=tam, height=tam, bg=fondo(padre), highlightthickness=0, bd=0)
     borde = max(2, round(tam / 16))
     redondeado(lienzo, borde / 2, borde / 2, tam - borde / 2, tam - borde / 2, tam * 0.28, fill=AMARILLO,
@@ -292,7 +256,6 @@ def ficha(padre, tam=30) -> tk.Canvas:
 
 
 def puntos(padre, van, total, tam=9) -> tk.Canvas:
-    """Un puntito por persona: verdes los que van, amarillos los que faltan."""
     lienzo = tk.Canvas(padre, width=total * (tam + 4), height=tam + 2, bg=fondo(padre), highlightthickness=0, bd=0)
     for i in range(total):
         x = i * (tam + 4) + 1
@@ -303,7 +266,6 @@ def puntos(padre, van, total, tam=9) -> tk.Canvas:
 
 
 def fila_aviso(padre, aviso, al_abrir=None, nota=None) -> tk.Frame:
-    """Un aviso de la lista: día y hora, título y lugar, y cuántos faltan."""
     fila = tk.Frame(padre, bg=PAPEL, cursor="hand2" if al_abrir else "")
     cuando = tk.Frame(fila, bg=PAPEL, width=78)
     cuando.pack(side="left", fill="y", padx=(4, 12), pady=14)
@@ -355,11 +317,7 @@ def lista(padre, avisos, al_abrir=None, notas=None) -> None:
         separador(padre).pack(fill="x")
 
 
-# --------------------------------------------------------------------------- el prototipo
-
-
 class Prototipo:
-    """La ventana del prototipo: barra de arriba, la ventana que toca y una barra abajo para saltar."""
 
     def __init__(self, raiz: tk.Tk):
         self.raiz = raiz
@@ -424,7 +382,6 @@ class Prototipo:
             menu.grab_release()
 
     def mostrar(self, numero: int) -> None:
-        """Abre la ventana número 1 a 10."""
         if self.actual is not None:
             self.actual.destroy()
         self.numero = numero
@@ -445,7 +402,6 @@ class Prototipo:
         self.raiz.title(f"Join In (prototipo): {clase.nombre}")
 
     def sin_conexion(self, que: str = "Este botón") -> None:
-        """Lo que haría algo de verdad: en el prototipo, solo un aviso abajo."""
         self.aviso.configure(text=f"{que}: en el prototipo no se envía nada.")
         self.aviso.place(relx=0.5, rely=1.0, y=-48, anchor="s")
         self.aviso.lift()
