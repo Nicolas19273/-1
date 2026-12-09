@@ -847,8 +847,8 @@ def caja_ingreso(padre) -> tk.Frame:
     return marco
 
 
-FRASE = ("¿Les falta uno para la pichanga? ¿Buscas con quién repasar Cálculo? Publícalo y que se sume quien quiera. "
-         "Solo para estudiantes de la ULagos.")
+FRASE = ("¿Les falta uno pa' la pichanga?\n¿Buscas con quién estudiar?\n"
+         "Publícalo en Join In y deja que se vengan a sumar.\nSolo estudiantes de la ULagos: tu U, tu lugar.")
 
 
 class V01Ingreso(Ventana):
