@@ -1,32 +1,38 @@
-# Prototipo de Join In (10 ventanas, sin conexión)
+# Prototipo de Join In (10 ventanas que funcionan sin conexión)
 
 `prototipo_join_in.py` es un solo archivo en **Tkinter**, aparte del programa
-real (`escritorio/`). Tiene las 10 ventanas de Join In con datos de ejemplo:
-se puede hacer clic y pasar de una a otra, pero **no se conecta a nada ni
-envía nada**. Los botones que harían algo de verdad (sumarse, comentar,
-publicar) solo muestran un aviso abajo.
+real (`escritorio/`). Tiene las 10 ventanas de Join In y **todos los botones
+hacen algo de verdad**, con los datos guardados en memoria mientras el
+programa está abierto (no se conecta a internet; al cerrarlo, vuelve a los
+datos de ejemplo).
 
 ```bash
 python prototipo/prototipo_join_in.py       # empieza en la ventana 1
-python prototipo/prototipo_join_in.py 6     # empieza en la ventana 6
+python prototipo/prototipo_join_in.py 6     # empieza en la ventana 6 (con Nicolás Pérez dentro)
 ```
 
-| # | Ventana | Se llega desde |
-|---|---------|----------------|
-| 1 | Ingreso con el correo de la U | Al abrir, o «Cerrar sesión» |
-| 2 | Código que llega por correo | «Enviarme el código» |
-| 3 | Nombre (la primera vez) | «Entrar» |
-| 4 | Avisos (la principal) | «Listo, entrar», el logo o «Avisos» |
-| 5 | Detalle de un aviso | Clic en cualquier aviso |
-| 6 | Publicar un aviso | «Publicar un aviso» |
-| 7 | Aviso publicado | «Publicar aviso» |
-| 8 | Mi buzón | «Mi buzón» |
-| 9 | Clave de administración | Menú del nombre → «Administración» |
-| 10 | Panel de administración | «Entrar» (con cualquier clave) |
+| # | Ventana | Qué se puede hacer |
+|---|---------|--------------------|
+| 1 | Ingreso | Solo acepta correos `@alumnos.ulagos.cl`; avisa qué está mal |
+| 2 | Código | El código de 6 números aparece en el recuadro del correo; 5 intentos, «Mandar otro código», «Cambiar el correo» |
+| 3 | Tu nombre | Solo la primera vez (un correo que ya existe entra directo); pasa por el filtro de palabras |
+| 4 | Avisos | Lista los avisos abiertos, filtra por categoría y abre cualquiera |
+| 5 | Detalle del aviso | Me sumo, Salirme, Copiar invitación, Cómo llegar (abre el mapa), Denunciar, comentar y borrar comentarios; si es tuyo, Eliminar |
+| 6 | Publicar un aviso | Formulario completo con validaciones, búsqueda de lugares de Osorno y vista previa en vivo |
+| 7 | Aviso publicado | Ver el aviso, Copiar invitación, Publicar otro |
+| 8 | Mi buzón | «Me sumé» y «Organizo», con el estado de cada aviso |
+| 9 | Clave de administración | La clave es `ulagos2026` (5 intentos) |
+| 10 | Panel de administración | Resumen con cifras reales, Denuncias (descartar o sacar), **Palabras del filtro** (agregar a la lista, quitar y probar), Bloqueados, Todos los avisos (filtrar, sacar, borrar, borrar todos) y Correos en uso (liberar) |
 
-Abajo hay una barra con **Ventana anterior** y **Siguiente ventana** para
-recorrerlas en orden. Solo usa lo que trae Python; si está la carpeta
-`escritorio/` al lado, usa su letra de títulos (Literata), y si no, Georgia.
+Las palabras que se agregan en «Palabras del filtro» aparecen en la lista
+«Palabras agregadas» y desde ese momento bloquean títulos, lugares,
+detalles, comentarios y nombres. Cada palabra puede tener «solo si aparece
+cerca de» y «menos en», por ejemplo *pico* cerca de *chupa*, menos en
+*hora pico*. Lo que el filtro frena queda en «Bloqueados».
 
-`prueba_prototipo.py` recorre las ventanas haciendo clic y revisa que cada
-botón lleve a donde debe.
+Solo usa lo que trae Python. Si está la carpeta `escritorio/` al lado, usa su
+letra de títulos (Literata); si no, Georgia.
+
+`prueba_prototipo.py` usa el prototipo como una persona: entra con un correo
+nuevo, se suma, comenta, denuncia, publica, agrega palabras al filtro y
+revisa que bloqueen, y prueba cada sección de la administración.
