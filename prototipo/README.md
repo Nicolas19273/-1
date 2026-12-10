@@ -36,3 +36,17 @@ letra de títulos (Literata); si no, Georgia.
 `prueba_prototipo.py` usa el prototipo como una persona: entra con un correo
 nuevo, se suma, comenta, denuncia, publica, agrega palabras al filtro y
 revisa que bloqueen, y prueba cada sección de la administración.
+
+## Versión simple
+
+`prototipo_simple.py` es la misma idea en 246 líneas, escrita como en clases:
+`tk.Label(app, ...).pack()`, `tk.Entry`, `tk.Button(..., command=...)` y una
+función por ventana (`ventana_ingreso`, `ventana_codigo`, ... `ventana_admin`).
+Cada función borra lo que había con `limpiar()` y dibuja su ventana. Las 10
+ventanas se recorren con sus botones; algunas revisan lo escrito (correo de la
+U, código de 6 números, clave) y otras guardan cosas en listas (sumarse,
+publicar, palabras del filtro).
+
+```bash
+python prototipo/prototipo_simple.py
+```
