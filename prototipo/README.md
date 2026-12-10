@@ -39,7 +39,7 @@ revisa que bloqueen, y prueba cada sección de la administración.
 
 ## Versión simple
 
-`prototipo_simple.py` es la misma idea en 396 líneas, escrita como en clases:
+`prototipo_simple.py` es la misma idea en 397 líneas, escrita como en clases:
 `tk.Label(app, ...).pack()`, `tk.Entry`, `tk.Button(..., command=...)` y una
 función por ventana (`ventana_ingreso`, `ventana_codigo`, ... `ventana_admin`).
 Cada función borra lo que había con `limpiar()` y dibuja su ventana. Las 10

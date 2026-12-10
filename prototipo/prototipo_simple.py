@@ -388,6 +388,7 @@ def ventana_correos():
     resultado = tk.Label(app, text="", fg="green")
     resultado.pack(pady=4)
 
+
 app = tk.Tk()
 app.title("Join In")
 app.geometry("460x480")
