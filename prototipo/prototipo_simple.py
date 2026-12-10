@@ -1,3 +1,4 @@
+import socket
 import tkinter as tk
 from tkinter import ttk
 
@@ -10,6 +11,34 @@ AVISOS = [
 buzon = []
 palabras = []
 usuario = {"nombre": "Estudiante"}
+admin = {"candado": None}
+PUERTO_ADMIN = 50777
+
+
+def tomar_admin():
+    candado = socket.socket()
+    try:
+        candado.bind(("127.0.0.1", PUERTO_ADMIN))
+    except OSError:
+        candado.close()
+        return False
+    admin["candado"] = candado
+    return True
+
+
+def soltar_admin():
+    if admin["candado"]:
+        admin["candado"].close()
+        admin["candado"] = None
+
+
+def hay_otro_admin():
+    if admin["candado"]:
+        return False
+    if tomar_admin():
+        soltar_admin()
+        return False
+    return True
 
 
 def limpiar():
@@ -194,19 +223,26 @@ def ventana_clave():
     app.title("Administración - Join In")
 
     def entrar():
-        if entrada.get() == "ulagos2026":
+        if entrada.get() != "ulagos2026":
+            resultado.config(text="Clave incorrecta.")
+        elif admin["candado"] or tomar_admin():
             ventana_admin()
         else:
-            resultado.config(text="Clave incorrecta.")
+            resultado.config(text="Ya hay un administrador conectado.\nNo se puede ingresar.")
 
     titulo("Administración")
     tk.Label(app, text="Escribe la clave de administración:").pack(pady=4)
     entrada = tk.Entry(app, show="*", width=25)
     entrada.pack(pady=8)
-    tk.Button(app, text="Entrar", command=entrar).pack(pady=4)
+    boton = tk.Button(app, text="Entrar", command=entrar)
+    boton.pack(pady=4)
     tk.Button(app, text="Volver", command=ventana_avisos).pack(pady=4)
     resultado = tk.Label(app, text="", fg="red")
     resultado.pack(pady=4)
+    if hay_otro_admin():
+        resultado.config(text="Ya hay un administrador conectado.\nNo se puede ingresar.")
+        entrada.config(state="disabled")
+        boton.config(state="disabled")
 
 
 def ventana_admin():
@@ -226,6 +262,10 @@ def ventana_admin():
             palabras.remove(lista.get(seleccion[0]))
             lista.delete(seleccion[0])
 
+    def salir():
+        soltar_admin()
+        ventana_avisos()
+
     titulo("Palabras del filtro")
     tk.Label(app, text="Escribe una palabra para bloquear:").pack(pady=4)
     entrada = tk.Entry(app, width=25)
@@ -236,7 +276,7 @@ def ventana_admin():
         lista.insert("end", palabra)
     lista.pack(pady=4)
     tk.Button(app, text="Quitar la elegida", command=quitar).pack(pady=4)
-    tk.Button(app, text="Salir de la administración", command=ventana_avisos).pack(pady=8)
+    tk.Button(app, text="Salir de la administración", command=salir).pack(pady=8)
 
 
 app = tk.Tk()

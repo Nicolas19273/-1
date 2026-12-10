@@ -39,13 +39,19 @@ revisa que bloqueen, y prueba cada sección de la administración.
 
 ## Versión simple
 
-`prototipo_simple.py` es la misma idea en 246 líneas, escrita como en clases:
+`prototipo_simple.py` es la misma idea en 286 líneas, escrita como en clases:
 `tk.Label(app, ...).pack()`, `tk.Entry`, `tk.Button(..., command=...)` y una
 función por ventana (`ventana_ingreso`, `ventana_codigo`, ... `ventana_admin`).
 Cada función borra lo que había con `limpiar()` y dibuja su ventana. Las 10
 ventanas se recorren con sus botones; algunas revisan lo escrito (correo de la
 U, código de 6 números, clave) y otras guardan cosas en listas (sumarse,
 publicar, palabras del filtro).
+
+Solo puede haber un administrador a la vez, aunque abras el programa dos veces:
+al entrar con la clave, el programa toma el puerto 50777 del computador
+(`tomar_admin`). Si otra copia ya lo tiene, la ventana de la clave dice «Ya hay
+un administrador conectado» y no deja entrar. El puerto se suelta al salir de
+la administración o al cerrar el programa.
 
 ```bash
 python prototipo/prototipo_simple.py
