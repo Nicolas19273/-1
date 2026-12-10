@@ -39,7 +39,7 @@ revisa que bloqueen, y prueba cada sección de la administración.
 
 ## Versión simple
 
-`prototipo_simple.py` es la misma idea en 328 líneas, escrita como en clases:
+`prototipo_simple.py` es la misma idea en 396 líneas, escrita como en clases:
 `tk.Label(app, ...).pack()`, `tk.Entry`, `tk.Button(..., command=...)` y una
 función por ventana (`ventana_ingreso`, `ventana_codigo`, ... `ventana_admin`).
 Cada función borra lo que había con `limpiar()` y dibuja su ventana. Las 10
@@ -52,6 +52,13 @@ al entrar con la clave, el programa toma el puerto 50777 del computador
 (`tomar_admin`). Si otra copia ya lo tiene, la ventana de la clave dice «Ya hay
 un administrador conectado» y no deja entrar. El puerto se suelta al salir de
 la administración o al cerrar el programa.
+
+El panel de administración tiene dos partes: «Palabras del filtro» y «Correos
+registrados». Cada correo que entra queda anotado en `correos_registrados.txt`,
+al lado del programa, así que todas las copias ven la misma lista. Desde
+«Correos registrados» el administrador elige un correo y lo quita. Cada copia
+revisa ese archivo cada 2 segundos (`vigilar`): si su correo ya no está, cierra
+la sesión y vuelve al ingreso con el aviso «La administración quitó tu correo».
 
 Con los correos pasa lo mismo: cada correo usa su propio puerto, entre el 51000
 y el 60999 (`puerto_de`). Si una copia ya entró con un correo, otra copia que

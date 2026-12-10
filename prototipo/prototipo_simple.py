@@ -1,3 +1,4 @@
+import os
 import socket
 import tkinter as tk
 import zlib
@@ -11,10 +12,11 @@ AVISOS = [
 ]
 buzon = []
 palabras = []
-usuario = {"nombre": "Estudiante"}
+usuario = {"nombre": "Estudiante", "correo": None}
 admin = {"candado": None}
 PUERTO_ADMIN = 50777
 correo_activo = {"correo": None, "candado": None}
+ARCHIVO_CORREOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "correos_registrados.txt")
 
 
 def tomar_admin():
@@ -69,10 +71,37 @@ def soltar_correo():
     correo_activo["candado"] = None
 
 
-def cerrar_sesion():
+def leer_correos():
+    if not os.path.exists(ARCHIVO_CORREOS):
+        return []
+    with open(ARCHIVO_CORREOS, encoding="utf-8") as archivo:
+        return [linea.strip() for linea in archivo if linea.strip()]
+
+
+def guardar_correos(lista):
+    with open(ARCHIVO_CORREOS, "w", encoding="utf-8") as archivo:
+        for correo in lista:
+            archivo.write(correo + "\n")
+
+
+def registrar_correo(correo):
+    lista = leer_correos()
+    if correo not in lista:
+        lista.append(correo)
+        guardar_correos(lista)
+
+
+def cerrar_sesion(mensaje=""):
     soltar_admin()
     soltar_correo()
-    ventana_ingreso()
+    usuario["correo"] = None
+    ventana_ingreso(mensaje)
+
+
+def vigilar():
+    if usuario["correo"] and usuario["correo"] not in leer_correos():
+        cerrar_sesion("La administración quitó tu correo.\nVuelve a entrar con un código nuevo.")
+    app.after(2000, vigilar)
 
 
 def limpiar():
@@ -84,7 +113,7 @@ def titulo(texto):
     tk.Label(app, text=texto, font=("Arial", 16, "bold")).pack(pady=10)
 
 
-def ventana_ingreso():
+def ventana_ingreso(mensaje=""):
     limpiar()
     app.title("Ingreso - Join In")
 
@@ -107,7 +136,7 @@ def ventana_ingreso():
     entrada.pack(pady=4)
     boton = tk.Button(app, text="Enviarme el código", command=enviar)
     boton.pack(pady=8)
-    resultado = tk.Label(app, text="", fg="red")
+    resultado = tk.Label(app, text=mensaje, fg="red")
     resultado.pack(pady=4)
 
 
@@ -144,6 +173,8 @@ def ventana_nombre():
         nombre = entrada.get().strip()
         if nombre:
             usuario["nombre"] = nombre
+            usuario["correo"] = correo_activo["correo"]
+            registrar_correo(usuario["correo"])
             ventana_avisos()
         else:
             resultado.config(text="Escribe tu nombre.")
@@ -291,6 +322,20 @@ def ventana_admin():
     limpiar()
     app.title("Panel de administración - Join In")
 
+    def salir():
+        soltar_admin()
+        ventana_avisos()
+
+    titulo("Panel de administración")
+    tk.Button(app, text="Palabras del filtro", width=25, command=ventana_palabras).pack(pady=6)
+    tk.Button(app, text="Correos registrados", width=25, command=ventana_correos).pack(pady=6)
+    tk.Button(app, text="Salir de la administración", width=25, command=salir).pack(pady=12)
+
+
+def ventana_palabras():
+    limpiar()
+    app.title("Palabras del filtro - Join In")
+
     def agregar():
         palabra = entrada.get().strip().lower()
         if palabra and palabra not in palabras:
@@ -304,10 +349,6 @@ def ventana_admin():
             palabras.remove(lista.get(seleccion[0]))
             lista.delete(seleccion[0])
 
-    def salir():
-        soltar_admin()
-        ventana_avisos()
-
     titulo("Palabras del filtro")
     tk.Label(app, text="Escribe una palabra para bloquear:").pack(pady=4)
     entrada = tk.Entry(app, width=25)
@@ -318,11 +359,38 @@ def ventana_admin():
         lista.insert("end", palabra)
     lista.pack(pady=4)
     tk.Button(app, text="Quitar la elegida", command=quitar).pack(pady=4)
-    tk.Button(app, text="Salir de la administración", command=salir).pack(pady=8)
+    tk.Button(app, text="Volver al panel", command=ventana_admin).pack(pady=8)
 
+
+def ventana_correos():
+    limpiar()
+    app.title("Correos registrados - Join In")
+
+    def quitar():
+        seleccion = lista.curselection()
+        if seleccion:
+            correo = lista.get(seleccion[0])
+            guardar_correos([c for c in leer_correos() if c != correo])
+            lista.delete(seleccion[0])
+            resultado.config(text=f"Quitaste {correo}.")
+        else:
+            resultado.config(text="Elige un correo de la lista.")
+
+    titulo("Correos registrados")
+    tk.Label(app, text="Los correos que ya entraron a Join In:").pack(pady=4)
+    lista = tk.Listbox(app, width=40, height=8)
+    for correo in leer_correos():
+        lista.insert("end", correo)
+    lista.pack(pady=4)
+    tk.Button(app, text="Quitar el correo elegido", command=quitar).pack(pady=4)
+    tk.Button(app, text="Actualizar la lista", command=ventana_correos).pack(pady=4)
+    tk.Button(app, text="Volver al panel", command=ventana_admin).pack(pady=4)
+    resultado = tk.Label(app, text="", fg="green")
+    resultado.pack(pady=4)
 
 app = tk.Tk()
 app.title("Join In")
 app.geometry("460x480")
 ventana_ingreso()
+app.after(2000, vigilar)
 app.mainloop()
