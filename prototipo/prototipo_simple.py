@@ -1,5 +1,6 @@
 import socket
 import tkinter as tk
+import zlib
 from tkinter import ttk
 
 AVISOS = [
@@ -13,6 +14,7 @@ palabras = []
 usuario = {"nombre": "Estudiante"}
 admin = {"candado": None}
 PUERTO_ADMIN = 50777
+correo_activo = {"correo": None, "candado": None}
 
 
 def tomar_admin():
@@ -41,6 +43,38 @@ def hay_otro_admin():
     return True
 
 
+def puerto_de(correo):
+    return 51000 + zlib.crc32(correo.encode()) % 10000
+
+
+def tomar_correo(correo):
+    if correo_activo["correo"] == correo:
+        return True
+    soltar_correo()
+    candado = socket.socket()
+    try:
+        candado.bind(("127.0.0.1", puerto_de(correo)))
+    except OSError:
+        candado.close()
+        return False
+    correo_activo["correo"] = correo
+    correo_activo["candado"] = candado
+    return True
+
+
+def soltar_correo():
+    if correo_activo["candado"]:
+        correo_activo["candado"].close()
+    correo_activo["correo"] = None
+    correo_activo["candado"] = None
+
+
+def cerrar_sesion():
+    soltar_admin()
+    soltar_correo()
+    ventana_ingreso()
+
+
 def limpiar():
     for widget in app.winfo_children():
         widget.destroy()
@@ -56,10 +90,12 @@ def ventana_ingreso():
 
     def enviar():
         correo = entrada.get().strip().lower()
-        if correo.endswith("@alumnos.ulagos.cl"):
+        if not correo.endswith("@alumnos.ulagos.cl"):
+            resultado.config(text="Usa tu correo @alumnos.ulagos.cl")
+        elif tomar_correo(correo):
             ventana_codigo(correo)
         else:
-            resultado.config(text="Usa tu correo @alumnos.ulagos.cl")
+            resultado.config(text="Ese correo ya está en uso en otra ventana.\nNo se puede ingresar.")
 
     tk.Label(app, text="+1", font=("Arial", 18, "bold"), bg="#FFD21F", width=3).pack(pady=8)
     titulo("Join In")
@@ -86,12 +122,16 @@ def ventana_codigo(correo):
         else:
             resultado.config(text="El código tiene 6 números.")
 
+    def cambiar_correo():
+        soltar_correo()
+        ventana_ingreso()
+
     titulo("Revisa tu correo")
     tk.Label(app, text=f"Mandamos un código a {correo}").pack(pady=4)
     entrada = tk.Entry(app, width=12, justify="center")
     entrada.pack(pady=8)
     tk.Button(app, text="Entrar", command=entrar).pack(pady=4)
-    tk.Button(app, text="Cambiar el correo", command=ventana_ingreso).pack(pady=4)
+    tk.Button(app, text="Cambiar el correo", command=cambiar_correo).pack(pady=4)
     resultado = tk.Label(app, text="", fg="red")
     resultado.pack(pady=4)
 
@@ -129,6 +169,7 @@ def ventana_avisos():
             resultado.config(text="Elige un aviso de la lista.")
 
     titulo(f"Hola, {usuario['nombre']}")
+    tk.Label(app, text=f"Entraste como {correo_activo['correo']}", fg="gray").pack()
     tk.Label(app, text="Avisos abiertos:").pack(pady=4)
     lista = tk.Listbox(app, width=48, height=6)
     for aviso in AVISOS:
@@ -138,6 +179,7 @@ def ventana_avisos():
     tk.Button(app, text="+ Publicar un aviso", command=ventana_publicar).pack(pady=4)
     tk.Button(app, text="Mi buzón", command=ventana_buzon).pack(pady=4)
     tk.Button(app, text="Administración", command=ventana_clave).pack(pady=4)
+    tk.Button(app, text="Cerrar sesión", command=cerrar_sesion).pack(pady=4)
     resultado = tk.Label(app, text="", fg="red")
     resultado.pack(pady=4)
 
@@ -281,6 +323,6 @@ def ventana_admin():
 
 app = tk.Tk()
 app.title("Join In")
-app.geometry("460x440")
+app.geometry("460x480")
 ventana_ingreso()
 app.mainloop()
