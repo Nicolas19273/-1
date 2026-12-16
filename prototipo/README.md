@@ -39,32 +39,28 @@ revisa que bloqueen, y prueba cada sección de la administración.
 
 ## Versión simple
 
-`prototipo_simple.py` es la misma idea en 397 líneas, escrita como en clases:
-`tk.Label(app, ...).pack()`, `tk.Entry`, `tk.Button(..., command=...)` y una
-función por ventana (`ventana_ingreso`, `ventana_codigo`, ... `ventana_admin`).
-Cada función borra lo que había con `limpiar()` y dibuja su ventana. Las 10
-ventanas se recorren con sus botones; algunas revisan lo escrito (correo de la
-U, código de 6 números, clave) y otras guardan cosas en listas (sumarse,
-publicar, palabras del filtro).
+`prototipo_simple.py` es la misma idea escrita como en clases: `tk.Label(app, ...)`,
+`tk.Entry`, `tk.Button(..., command=...)` y una función por ventana. Cada función
+borra lo que había con `limpiar()` y dibuja su ventana. Los colores de Join In se
+ponen una sola vez al final con `app.option_add(...)`, así cada pieza sale verde,
+amarilla o blanca sin repetirlo en cada línea.
 
-Solo puede haber un administrador a la vez, aunque abras el programa dos veces:
-al entrar con la clave, el programa toma el puerto 50777 del computador
-(`tomar_admin`). Si otra copia ya lo tiene, la ventana de la clave dice «Ya hay
-un administrador conectado» y no deja entrar. El puerto se suelta al salir de
-la administración o al cerrar el programa.
+Lo que funciona:
 
-El panel de administración tiene dos partes: «Palabras del filtro» y «Correos
-registrados». Cada correo que entra queda anotado en `correos_registrados.txt`,
-al lado del programa, así que todas las copias ven la misma lista. Desde
-«Correos registrados» el administrador elige un correo y lo quita. Cada copia
-revisa ese archivo cada 2 segundos (`vigilar`): si su correo ya no está, cierra
-la sesión y vuelve al ingreso con el aviso «La administración quitó tu correo».
+- Ingreso con correo `@alumnos.ulagos.cl` y un código de 6 números que aparece en
+  un recuadro amarillo, como si llegara por correo.
+- Avisos con filtro por categoría. «Me sumo» y «Salirme» cambian cuántos faltan; el
+  dueño de un aviso puede eliminarlo.
+- Publicar con categoría, día, hora, lugar y cuántos faltan.
+- Mi buzón con «Me sumé» y «Organizo».
+- Administración con clave `ulagos2026`: palabras del filtro (bloquean títulos,
+  lugares y nombres) y correos registrados (quitar uno saca a esa persona).
 
-Con los correos pasa lo mismo: cada correo usa su propio puerto, entre el 51000
-y el 60999 (`puerto_de`). Si una copia ya entró con un correo, otra copia que
-intente entrar con ese mismo correo ve «Ese correo ya está en uso en otra
-ventana». El correo se suelta con «Cambiar el correo», «Cerrar sesión» o al
-cerrar el programa.
+Entre copias abiertas al mismo tiempo: solo hay un administrador (puerto 50777), un
+correo no puede estar en dos copias (un puerto por correo) y las palabras del filtro y
+los correos se comparten por dos archivos de texto junto al programa
+(`palabras_filtro.txt` y `correos_registrados.txt`). Cada copia revisa cada 2 segundos
+si su correo sigue registrado.
 
 ```bash
 python prototipo/prototipo_simple.py

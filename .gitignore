@@ -8,3 +8,4 @@ dist/
 *.spec
 capturas/
 prototipo/correos_registrados.txt
+prototipo/palabras_filtro.txt
